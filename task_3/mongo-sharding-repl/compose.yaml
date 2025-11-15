@@ -1,0 +1,199 @@
+name: mongo-sharding-repl
+
+services:
+  configsvr1:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: configsvr1
+    command: mongod --configsvr --replSet configRS --port 27019
+    ports:
+      - "27019:27019"
+    volumes:
+      - config1_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27019", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  configsvr2:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: configsvr2
+    command: mongod --configsvr --replSet configRS --port 27019
+    ports:
+      - "27020:27019"
+    volumes:
+      - config2_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27019", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  shard1-1:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard1-1
+    command: mongod --shardsvr --replSet shard1RS --port 27018
+    ports:
+      - "27021:27018"
+    volumes:
+      - shard1-1_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27018", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  shard1-2:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard1-2
+    command: mongod --shardsvr --replSet shard1RS --port 27018
+    ports:
+      - "27022:27018"
+    volumes:
+      - shard1-2_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27018", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  shard1-3:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard1-3
+    command: mongod --shardsvr --replSet shard1RS --port 27018
+    ports:
+      - "27023:27018"
+    volumes:
+      - shard1-3_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27018", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  shard2-1:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard2-1
+    command: mongod --shardsvr --replSet shard2RS --port 27018
+    ports:
+      - "27024:27018"
+    volumes:
+      - shard2-1_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27018", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  shard2-2:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard2-2
+    command: mongod --shardsvr --replSet shard2RS --port 27018
+    ports:
+      - "27025:27018"
+    volumes:
+      - shard2-2_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27018", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  shard2-3:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard2-3
+    command: mongod --shardsvr --replSet shard2RS --port 27018
+    ports:
+      - "27026:27018"
+    volumes:
+      - shard2-3_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27018", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  mongos:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: mongos
+    depends_on:
+      configsvr1:
+        condition: service_healthy
+      configsvr2:
+        condition: service_healthy
+      shard1-1:
+        condition: service_healthy
+      shard1-2:
+        condition: service_healthy
+      shard1-3:
+        condition: service_healthy
+      shard2-1:
+        condition: service_healthy
+      shard2-2:
+        condition: service_healthy
+      shard2-3:
+        condition: service_healthy
+    command: >
+      mongos --configdb configRS/configsvr1:27019,configsvr2:27019 --bind_ip_all --port 27017
+    ports:
+      - "27017:27017"
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--port", "27017", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  pymongo_api:
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    container_name: pymongo_api_repl
+    depends_on:
+      - mongos
+    ports:
+      - "8080:8080"
+    environment:
+      MONGODB_URL: "mongodb://mongos:27017"
+      MONGODB_DATABASE_NAME: "somedb"
+    networks:
+      - mongo-network
+
+volumes:
+  config1_data:
+  config2_data:
+  shard1-1_data:
+  shard1-2_data:
+  shard1-3_data:
+  shard2-1_data:
+  shard2-2_data:
+  shard2-3_data:
+
+networks:
+  mongo-network:
